@@ -1,0 +1,41 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - HELO_DOMAIN=${HELO_DOMAIN:-mail.yourvps.com}
+      - SMTP_FROM=${SMTP_FROM:-verify@yourvps.com}
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql+asyncpg://enricher:enricher@postgres:5432/email_enrichment
+      - SMTP_CONCURRENCY=${SMTP_CONCURRENCY:-20}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+    # Port 25 outbound (nécessaire pour SMTP)
+    # Sur certains VPS : demander le déblocage à l'hébergeur
+    network_mode: host  # ou bridge si port 25 déjà ouvert
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: enricher
+      POSTGRES_PASSWORD: enricher
+      POSTGRES_DB: email_enrichment
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  redis_data:
+  postgres_data:
